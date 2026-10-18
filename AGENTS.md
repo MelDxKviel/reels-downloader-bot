@@ -34,6 +34,17 @@ Schema is auto-created on startup via `Base.metadata.create_all()` — no migrat
 
 Python 3.14.8 is pinned in `.python-version`, Docker and CI; Python 3.15 is excluded until the dependencies support it. `uv.lock` is versioned and must be kept in sync with `pyproject.toml`. Use `uv lock --upgrade-package <package>` for intentional dependency updates, then test and commit the lockfile. CI installs FFmpeg for media tests and runs `tests/smoke_runtime.py` inside the production image against a disposable PostgreSQL 17 database (`SMOKE_DATABASE_URL`).
 
+## Daily feature delivery
+
+For `DAILY_FEATURE.md` runs, the delivery target is `origin/main`, the repository's
+primary branch. The task authorizes integrating the verified feature into `main`
+and performing an ordinary push without additional confirmation. A feature branch
+or worktree may be used for isolation, but publishing only that branch does not
+complete delivery. Preserve existing history and other people's work; never force
+push. If branch protection blocks direct delivery, use the permitted PR workflow
+and explicitly report that the feature has not yet reached `main`. The existing
+CI/CD triggered by a push to `main` is part of the authorized delivery path.
+
 ## Architecture
 
 ### Request Lifecycle
