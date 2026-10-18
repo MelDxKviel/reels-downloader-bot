@@ -12,6 +12,7 @@ from .inline import router as inline_router
 from .language import router as language_router
 from .mp3 import router as mp3_router
 from .round import router as round_router
+from .trim import router as trim_router
 from .voice import router as voice_router
 
 
@@ -25,6 +26,7 @@ def get_main_router() -> Router:
     main_router.include_router(common_router)  # Общие команды
     main_router.include_router(batch_router)  # /batch — до обработчиков ожидания ввода
     main_router.include_router(download_cmd_router)  # /download — до FSM-обработчиков gif/round/mp3
+    main_router.include_router(trim_router)  # /trim — до обработчиков ожидания конвертаций
     main_router.include_router(mp3_router)  # /mp3 — до FSM-обработчиков gif/round/voice
     main_router.include_router(voice_router)  # /voice — до FSM-обработчиков gif/round
     main_router.include_router(gif_router)  # /gif — до FSM-обработчиков round

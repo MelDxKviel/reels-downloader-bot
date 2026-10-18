@@ -33,6 +33,7 @@
 |---|---|
 | 📥 **Multi-platform** | YouTube, Instagram Reels, TikTok, X (Twitter) |
 | 📎 **Batch downloads** | `/batch` downloads up to five links in order, with a completion summary |
+| ✂️ **Video fragments** | `/trim` extracts a chosen interval as MP4 with sound |
 | ⚡ **Download cache** | Repeated links are served instantly from local cache |
 | 🔐 **Access control** | Whitelist system: only added users can use the bot |
 | 🪄 **Inline mode** | Send videos from any chat: `@bot_name <url>` |
@@ -188,6 +189,7 @@ cleanup defaults.
 | `/id` | Show your Telegram user ID |
 | `/download [url]` | Download video by URL (immediate or FSM waiting state) |
 | `/batch [urls]` | Download up to five different links in one message |
+| `/trim [start end] [url]` | Extract a video fragment up to 60 seconds long |
 | `/mp3 [url]` | Download audio and send as an MP3 file |
 | `/voice [url]` | Download audio and send as a Telegram voice message |
 | `/gif [url]` | Download video and convert to a GIF |
@@ -212,6 +214,30 @@ called, and statistics/queue limits belong to the caller. Existing access rules,
 conversion limits and Telegram file-download restrictions still apply. No new
 configuration is needed; without a usable reply you can still send a source
 after the command and cancel via its button.
+
+### Video Fragments
+
+Send `/trim 0:10 0:25 https://youtu.be/VIDEO_ID` to receive seconds 10–25 as a
+playable MP4 with sound (if the source has audio). To use an existing video,
+video document or link, reply to its message with `/trim 0:10 0:25`.
+An explicit link after the interval takes priority over the reply.
+
+You can also send `/trim` first: the bot remembers a replied source and asks for
+the interval. Or send `/trim 10 25`, then a link or video file when prompted.
+An uploaded video can carry the interval in its caption, such as `0:10 0:25`.
+The cancel button dismisses input waiting and belongs to the caller.
+
+Times accept whole seconds, `M:SS` or `H:MM:SS`. The end must follow the start
+and stay within the source duration; fragments can be at most **60 seconds**.
+Both the downloaded source and result must fit **50 MB**; Telegram's own file
+download restrictions also apply to uploads. Photos and audio-only sources are
+rejected. Video is encoded as H.264/AAC, fitted within 1280 pixels without
+upscaling, with portrait geometry and preview images preserved.
+
+No new settings are needed. This command uses the standard conversion quality,
+existing access rules, bounded job queue and deadlines. Temporary sources,
+fragments and previews are deleted after delivery or cancellation; the shared
+media cache and inline results are preserved. `/trim` is available in bot chats.
 
 ### Batch Downloads
 
