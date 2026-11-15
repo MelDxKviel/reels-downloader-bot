@@ -295,7 +295,7 @@ async def test_repeated_cancellation_waits_for_process_cleanup(local_worker, mon
 
 
 async def test_production_worker_cli_serializes_unsupported_url_without_network(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, capfd
 ):
     monkeypatch.setenv("DOWNLOAD_DIR", str(tmp_path / "unused-default-downloads"))
     monkeypatch.setenv("BOT_TOKEN", "0:test")
@@ -312,6 +312,7 @@ async def test_production_worker_cli_serializes_unsupported_url_without_network(
     assert result["file_path"] is None
     assert result["carousel_slides"] is None
     assert not (tmp_path / "result.json").exists()
+    assert "RuntimeWarning" not in capfd.readouterr().err
 
 
 async def test_download_worker_keeps_only_referenced_media(tmp_path, monkeypatch):

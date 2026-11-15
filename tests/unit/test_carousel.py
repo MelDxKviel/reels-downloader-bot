@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import yt_dlp
 from aiogram.types import FSInputFile
 
 from src.bot.rich_carousel import (
@@ -590,10 +591,12 @@ async def test_download_instagram_photo_playlist_keeps_every_local_file(tmp_path
 
     d = VideoDownloader(str(tmp_path), worker_runner=_in_process_worker)
     url = "https://www.instagram.com/p/PHOTOS/"
+    real_ydl = yt_dlp.YoutubeDL
 
     class FakeYDL:
         def __init__(self, opts):
             self.opts = opts
+            self.formatter = real_ydl({**opts, "cachedir": False}, auto_init=False)
 
         def __enter__(self):
             return self
@@ -602,9 +605,10 @@ async def test_download_instagram_photo_playlist_keeps_every_local_file(tmp_path
             return False
 
         def extract_info(self, _url, download=True):
-            assert "%(id)s" in self.opts["outtmpl"]
-            for media_id in ("first", "second"):
-                path = self.opts["outtmpl"].replace("%(id)s", media_id).replace("%(ext)s", "jpg")
+            for index, media_id in enumerate(("first", "second"), start=1):
+                path = self.prepare_filename(
+                    {"id": media_id, "ext": "jpg", "playlist_index": index}
+                )
                 Path(path).write_bytes(media_id.encode() * 1024)
                 for hook in self.opts["progress_hooks"]:
                     hook({"status": "finished", "filename": path})
@@ -613,12 +617,14 @@ async def test_download_instagram_photo_playlist_keeps_every_local_file(tmp_path
                 "entries": [
                     {
                         "id": "first",
+                        "playlist_index": 1,
                         "ext": "jpg",
                         "vcodec": "none",
                         "formats": [{"url": "https://cdn/first.jpg", "width": 1080}],
                     },
                     {
                         "id": "second",
+                        "playlist_index": 2,
                         "ext": "jpg",
                         "vcodec": "none",
                         "formats": [{"url": "https://cdn/second.jpg", "width": 1080}],
@@ -627,7 +633,7 @@ async def test_download_instagram_photo_playlist_keeps_every_local_file(tmp_path
             }
 
         def prepare_filename(self, info):
-            return self.opts["outtmpl"].replace("%(id)s", info["id"]).replace("%(ext)s", "jpg")
+            return self.formatter.prepare_filename(info)
 
     with (
         patch.object(d, "_try_instagram_photo", return_value=None),

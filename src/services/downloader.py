@@ -14,7 +14,6 @@ from src.services.cookies import CookieMixin
 from src.services.download_cache import DownloadCacheMixin
 from src.services.download_jobs import JobQueueFull, jobs
 from src.services.download_quality import DEFAULT_QUALITY, validate_quality
-from src.services.download_worker import run_download_worker
 from src.services.instagram import InstagramMixin
 from src.services.media import _MEDIA_CACHE_VERSION as _MEDIA_CACHE_VERSION
 from src.services.media import MAX_CAROUSEL_ITEMS as MAX_CAROUSEL_ITEMS
@@ -38,7 +37,7 @@ logger = logging.getLogger(__name__)
 class VideoDownloader(
     DownloadCacheMixin, CookieMixin, InstagramMixin, TwitterMixin, MediaIOMixin, YtDlpMixin
 ):
-    def __init__(self, download_dir: str = DOWNLOAD_DIR, *, worker_runner=run_download_worker):
+    def __init__(self, download_dir: str = DOWNLOAD_DIR, *, worker_runner=None):
         self.download_dir = Path(download_dir)
         self.download_dir.mkdir(parents=True, exist_ok=True)
         self.cache_file = self.download_dir / "cache.json"
@@ -118,9 +117,17 @@ class VideoDownloader(
     async def _run_download(
         self, url: str, *, allow_carousel: bool, user_id: int | None, quality: str
     ):
+        worker_runner = self._worker_runner
+        if worker_runner is None:
+            # services.__init__ imports this facade before `python -m` starts
+            # download_worker. Import it only when dispatching a real job so
+            # runpy never executes a second copy of a preloaded worker module.
+            from src.services.download_worker import run_download_worker
+
+            worker_runner = run_download_worker
         try:
             return await jobs.run(
-                user_id, lambda: self._worker_runner(self, url, allow_carousel, quality=quality)
+                user_id, lambda: worker_runner(self, url, allow_carousel, quality=quality)
             )
         except JobQueueFull:
             return DownloadResult(success=False, error_code="downloader.error.busy")
@@ -191,9 +198,10 @@ class VideoDownloader(
                 return twitter_result
 
         file_id = str(uuid.uuid4())[:8]
-        # ``%(id)s`` prevents playlist/carousel entries with the same extension
-        # from overwriting one another (e.g. every Instagram slide as uuid.jpg).
-        output_path = str(self.download_dir / f"{file_id}_%(id)s.%(ext)s")
+        # Generic mirror extractors can use an entire signed CDN URL as the ID.
+        # Bound its byte length and include the playlist position so truncated
+        # IDs sharing the same prefix still produce distinct carousel files.
+        output_path = str(self.download_dir / f"{file_id}_%(playlist_index|0)02d_%(id).64B.%(ext)s")
         ydl_opts = self._get_ydl_opts(output_path, url, quality=quality)
 
         try:
