@@ -121,7 +121,9 @@ class MediaIOMixin:
         logger.warning("Could not generate video previews for %s", video_path)
         return None, None
 
-    def _download_image_sync(self, image_url: str, output_base: str) -> Optional[str]:
+    def _download_image_sync(
+        self, image_url: str, output_base: str, *, referer: str = "https://www.instagram.com/"
+    ) -> Optional[str]:
         """
         Скачивает картинку по прямой ссылке и сохраняет её рядом с output_base,
         выбирая расширение по Content-Type или URL. Возвращает путь к файлу или None.
@@ -135,7 +137,7 @@ class MediaIOMixin:
                     image_url,
                     headers={
                         "User-Agent": TELEGRAM_BOT_USER_AGENT,
-                        "Referer": "https://www.instagram.com/",
+                        "Referer": referer,
                     },
                 )
                 with urllib.request.urlopen(req, timeout=60) as resp:

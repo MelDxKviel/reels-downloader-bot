@@ -186,6 +186,18 @@ def is_youtube_url(url: str) -> bool:
     )
 
 
+def tiktok_photo_page(url: str) -> tuple[str, str] | None:
+    """Return the post ID and the TikTok page carrying its full image metadata."""
+    parsed = urlparse(url)
+    if parsed.hostname not in {"tiktok.com", "www.tiktok.com", "m.tiktok.com"}:
+        return None
+    match = re.fullmatch(r"/@([\w.-]*)/photo/([0-9]+)/?", parsed.path)
+    if not match:
+        return None
+    author, post_id = match.groups()
+    return post_id, f"https://www.tiktok.com/@{author}/video/{post_id}"
+
+
 def is_instagram_url(url: str) -> bool:
     try:
         host = (urlparse(url).hostname or "").lower()

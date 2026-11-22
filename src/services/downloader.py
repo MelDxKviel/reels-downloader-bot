@@ -21,6 +21,7 @@ from src.services.media import CarouselSlide as CarouselSlide
 from src.services.media import DownloadResult as DownloadResult
 from src.services.media import _is_instagram_cdn_host as _is_instagram_cdn_host
 from src.services.media_io import MediaIOMixin
+from src.services.tiktok import TikTokMixin
 from src.services.twitter import TwitterMixin
 from src.services.url_utils import (
     get_platform_name,
@@ -35,7 +36,13 @@ logger = logging.getLogger(__name__)
 
 
 class VideoDownloader(
-    DownloadCacheMixin, CookieMixin, InstagramMixin, TwitterMixin, MediaIOMixin, YtDlpMixin
+    DownloadCacheMixin,
+    CookieMixin,
+    InstagramMixin,
+    TwitterMixin,
+    TikTokMixin,
+    MediaIOMixin,
+    YtDlpMixin,
 ):
     def __init__(self, download_dir: str = DOWNLOAD_DIR, *, worker_runner=None):
         self.download_dir = Path(download_dir)
@@ -205,7 +212,10 @@ class VideoDownloader(
         ydl_opts = self._get_ydl_opts(output_path, url, quality=quality)
 
         try:
-            result = await loop.run_in_executor(None, lambda: self._download_sync(url, ydl_opts))
+            fetch = self._download_sync
+            if allow_carousel and get_platform_name(url) == "TikTok":
+                fetch = self._download_tiktok_post
+            result = await loop.run_in_executor(None, fetch, url, ydl_opts)
             # A successful local video always wins over an unverified HTML image.
             # Instagram currently omits duration for many real videos, so duration
             # must never be used as a media-type detector.
