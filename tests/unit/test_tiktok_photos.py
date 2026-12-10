@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 from yt_dlp.extractor.tiktok import TikTokIE, TikTokVMIE
+from yt_dlp.networking import Response
 
 from src.services.downloader import DownloadResult, VideoDownloader
 
@@ -20,7 +21,8 @@ def mock_post(monkeypatch, images, post_id="123"):
     scope = {"webapp.video-detail": {"statusCode": 0, "itemInfo": {"itemStruct": payload}}}
     data = json.dumps({"__DEFAULT_SCOPE__": scope})
     html = f'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">{data}</script>'
-    page = Mock(return_value=(html, SimpleNamespace(url=VIDEO)))
+    response = Response(io.BytesIO(html.encode()), VIDEO, {"Content-Type": "text/html"})
+    page = Mock(return_value=(html, response))
     monkeypatch.setattr(TikTokIE, "_download_webpage_handle", page)
     return page
 
