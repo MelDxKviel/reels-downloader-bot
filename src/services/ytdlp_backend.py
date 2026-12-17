@@ -33,6 +33,24 @@ from src.services.url_utils import (
 logger = logging.getLogger(__name__)
 
 
+def _should_retry_without_cookies(url: str, error: str) -> bool:
+    """Public posts may still work when an account session stops yielding media."""
+    if "netscape format cookies file" in error:
+        return True
+    if is_youtube_url(url):
+        # Authenticated and public clients expose different sets of streams.
+        return any(
+            marker in error
+            for marker in (
+                "requested format is not available",
+                "no video formats found",
+                "http error 403",
+                "sign in to confirm you",
+            )
+        )
+    return should_retry_with_kkinstagram(url, error)
+
+
 class YtDlpMixin:
     def _entry_local_path(self, ydl, entry: dict, tracked: list[str], by_id: dict, used: set):
         """Resolve this entry's final file, including renamed/merged yt-dlp output."""
@@ -212,6 +230,7 @@ class YtDlpMixin:
             )
             merge_format = None
 
+        # Let yt-dlp select YouTube clients based on authentication and JS support.
         opts = {
             "format": fmt,
             # res uses the shorter side: 1080x1920 Reels count as 1080p.
@@ -232,11 +251,6 @@ class YtDlpMixin:
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                 "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
             ),
-            "extractor_args": {
-                "youtube": {
-                    "player_client": ["android", "web"],
-                },
-            },
             "socket_timeout": 30,
             "retries": 3,
             "fragment_retries": 3,
@@ -513,18 +527,10 @@ class YtDlpMixin:
             error_msg = str(e)
             error_msg_lower = error_msg.lower()
 
-            if ydl_opts.get("cookiefile") and (
-                "does not look like a netscape format cookies file" in error_msg_lower
-                or "netscape format cookies file" in error_msg_lower
-            ):
-                bad_cookiefile = ydl_opts.get("cookiefile")
-                logger.warning(
-                    "yt-dlp отклонил cookies файл (%s). Повторяю скачивание без cookies.",
-                    bad_cookiefile,
-                )
-                ydl_opts_no_cookies = ydl_opts.copy()
-                ydl_opts_no_cookies.pop("cookiefile", None)
-                active_ydl_opts = ydl_opts_no_cookies
+            if ydl_opts.get("cookiefile") and _should_retry_without_cookies(url, error_msg_lower):
+                logger.warning("Повторяю загрузку без cookies после ошибки сессии или формата")
+                active_ydl_opts = ydl_opts.copy()
+                active_ydl_opts.pop("cookiefile")
                 try:
                     return run_attempt(url, active_ydl_opts)
                 except DownloadError as e2:
@@ -541,6 +547,7 @@ class YtDlpMixin:
                         kk_url,
                     )
                     ydl_opts_kk = active_ydl_opts.copy()
+                    ydl_opts_kk.pop("cookiefile", None)
                     ydl_opts_kk["user_agent"] = TELEGRAM_BOT_USER_AGENT
                     http_headers = ydl_opts_kk.get("http_headers")
                     if not isinstance(http_headers, dict):
@@ -554,6 +561,14 @@ class YtDlpMixin:
                     except DownloadError as e2:
                         cleanup_failed_attempts()
                         logger.warning("Fallback через kkinstagram не сработал: %s", e2)
+                        # The mirror may time out or redirect to the original post.
+                        # Neither case proves the post is private or deleted.
+                        if "empty media response" in error_msg_lower:
+                            return DownloadResult(
+                                success=False,
+                                error=error_msg[:200],
+                                error_code="downloader.error.instagram_unavailable",
+                            )
                         e = e2
                         error_msg = str(e2)
                         error_msg_lower = error_msg.lower()

@@ -334,6 +334,15 @@ def test_get_ydl_opts_no_cookiefile_for_non_youtube(tmp_path):
     assert "cookiefile" not in opts
 
 
+@pytest.mark.parametrize("cookiefile", [None, "youtube.txt"])
+def test_youtube_uses_default_player_clients(tmp_path, monkeypatch, cookiefile):
+    d = make_downloader(tmp_path)
+    monkeypatch.setattr(d, "_get_youtube_cookiefile", lambda: cookiefile)
+    opts = d._get_ydl_opts("out.%(ext)s", "https://www.youtube.com/watch?v=laxidqEjla4")
+    assert opts.get("cookiefile") == cookiefile
+    assert "player_client" not in opts.get("extractor_args", {}).get("youtube", {})
+
+
 def test_get_ydl_opts_format_without_ffmpeg(tmp_path):
     d = make_downloader(tmp_path)
     d.has_ffmpeg = False
@@ -831,21 +840,35 @@ def test_extract_ig_shortcode_returns_none_for_profile():
 
 
 @pytest.mark.asyncio
-async def test_download_retries_without_cookies_on_invalid_cookiefile(tmp_path):
-    """When yt-dlp rejects a cookies file, the download is retried without it."""
+@pytest.mark.parametrize(
+    ("url", "failure"),
+    [
+        (
+            "https://youtube.com/watch?v=cookietest",
+            "does not look like a netscape format cookies file",
+        ),
+        ("https://youtu.be/cookietest", "Requested format is not available"),
+        ("https://youtube.com/shorts/cookietest", "HTTP Error 403: Forbidden"),
+        ("https://youtube.com/watch?v=cookietest", "Sign in to confirm you’re not a bot"),
+        ("https://www.instagram.com/reel/abc/", "Instagram sent an empty media response"),
+        ("https://www.instagram.com/reel/abc/", "login_required"),
+    ],
+)
+async def test_download_retries_origin_without_cookies(tmp_path, url, failure):
+    """A public retry stays on the original platform and drops the session."""
     from yt_dlp.utils import DownloadError
 
     d = make_downloader(tmp_path)
     video = fake_video(tmp_path, "video.mp4")
-    url = "https://youtube.com/watch?v=cookietest"
 
     call_count = 0
 
     def fake_extract(download_url, download=True):
         nonlocal call_count
         call_count += 1
+        assert download_url == url
         if call_count == 1:
-            raise DownloadError("does not look like a netscape format cookies file")
+            raise DownloadError(failure)
         return {"title": "Retried", "duration": 5.0}
 
     with patch("src.services.ytdlp_backend.yt_dlp.YoutubeDL") as mock_cls:
@@ -867,6 +890,50 @@ async def test_download_retries_without_cookies_on_invalid_cookiefile(tmp_path):
 
     assert result.success
     assert call_count == 2
+    assert mock_cls.call_args_list[0].args[0]["cookiefile"] == "/fake/cookies.txt"
+    assert "cookiefile" not in mock_cls.call_args_list[1].args[0]
+
+
+def test_instagram_empty_response_and_mirror_timeout(tmp_path):
+    from yt_dlp.utils import DownloadError
+
+    d = make_downloader(tmp_path)
+    with patch("src.services.ytdlp_backend.yt_dlp.YoutubeDL") as mock_cls:
+        extract = mock_cls.return_value.__enter__.return_value.extract_info
+        extract.side_effect = [
+            DownloadError("Instagram sent an empty media response"),
+            DownloadError("HTTP Error 504: Gateway Timeout"),
+        ]
+        result = d._download_sync("https://www.instagram.com/reel/abc/", {})
+    assert not result.success
+    assert result.error_code == "downloader.error.instagram_unavailable"
+    assert result.error_args is None
+    assert [call.args[0] for call in extract.call_args_list] == [
+        "https://www.instagram.com/reel/abc/",
+        "https://kkinstagram.com/reel/abc/",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("cookiefile", "failure"),
+    [
+        (None, "Requested format is not available"),
+        ("youtube.txt", "Private video"),
+        ("youtube.txt", "Video unavailable"),
+        ("youtube.txt", "HTTP Error 429: Too Many Requests"),
+    ],
+)
+def test_youtube_skips_unhelpful_retries(tmp_path, cookiefile, failure):
+    from yt_dlp.utils import DownloadError
+
+    d = make_downloader(tmp_path)
+    with patch("src.services.ytdlp_backend.yt_dlp.YoutubeDL") as mock_cls:
+        mock_cls.return_value.__enter__.return_value.extract_info.side_effect = DownloadError(
+            failure
+        )
+        result = d._download_sync("https://youtu.be/cookietest", {"cookiefile": cookiefile})
+    assert not result.success
+    mock_cls.assert_called_once()
 
 
 # ── download: photo frame extraction ─────────────────────────────────────────

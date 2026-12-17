@@ -149,6 +149,11 @@ run `uv lock --upgrade-package yt-dlp` (replace the package name as needed), the
 > 💡 Some video formats require **FFmpeg**. Without it, some downloads may fail (especially when audio and video streams need to be merged).  
 > Install: `sudo apt install ffmpeg` (Linux) or `brew install ffmpeg` (macOS).
 
+For local YouTube downloads, install [Deno](https://deno.com/) 2.3 or later and
+check that `deno --version` works. Docker includes Deno. Keep the `default` and
+`curl-cffi` extras of yt-dlp enabled for YouTube challenge solving and public
+Instagram posts.
+
 ---
 
 ## 🐳 Docker Compose

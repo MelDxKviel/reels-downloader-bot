@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14.8,<3.15"
 dependencies = [
     "aiogram>=3.30.0",
-    "yt-dlp>=2026.7.4",
+    "yt-dlp[default,curl-cffi]>=2026.12.12",
     "python-dotenv>=1.0.0",
     "sqlalchemy[asyncio]>=2.0.0",
     "asyncpg>=0.29.0",

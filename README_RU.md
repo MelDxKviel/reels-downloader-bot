@@ -147,6 +147,11 @@ uv run python -m src.main
 > 💡 Для работы с некоторыми форматами требуется **FFmpeg**. Без него часть видео может не скачиваться (особенно когда нужна склейка аудио + видео).  
 > Установка: `sudo apt install ffmpeg` (Linux) или `brew install ffmpeg` (macOS).
 
+Для локальной загрузки с YouTube установи [Deno](https://deno.com/) версии 2.3
+или новее и проверь команду `deno --version`. В Docker уже есть Deno. Сохрани
+дополнения `default` и `curl-cffi` для yt-dlp. Они нужны для обработки проверок
+YouTube и загрузки публичных постов Instagram.
+
 ---
 
 ## 🐳 Запуск через Docker Compose
