@@ -852,6 +852,9 @@ def test_extract_ig_shortcode_returns_none_for_profile():
         ("https://youtube.com/watch?v=cookietest", "Sign in to confirm you’re not a bot"),
         ("https://www.instagram.com/reel/abc/", "Instagram sent an empty media response"),
         ("https://www.instagram.com/reel/abc/", "login_required"),
+        ("https://www.instagram.com/reel/abc/", "Failed to parse JSON (caused by JSONDecodeError)"),
+        ("https://www.instagram.com/reel/abc/", "HTTP Error 401: Unauthorized"),
+        ("https://www.instagram.com/reel/abc/", "HTTP Error 403: Forbidden"),
     ],
 )
 async def test_download_retries_origin_without_cookies(tmp_path, url, failure):
@@ -912,6 +915,18 @@ def test_instagram_empty_response_and_mirror_timeout(tmp_path):
         "https://www.instagram.com/reel/abc/",
         "https://kkinstagram.com/reel/abc/",
     ]
+
+
+def test_instagram_html_response_without_session_does_not_retry(tmp_path):
+    from yt_dlp.utils import DownloadError
+
+    d = make_downloader(tmp_path)
+    with patch("src.services.ytdlp_backend.yt_dlp.YoutubeDL") as mock_cls:
+        extract = mock_cls.return_value.__enter__.return_value.extract_info
+        extract.side_effect = DownloadError("Failed to parse JSON")
+        result = d._download_sync("https://www.instagram.com/reel/abc/", {})
+    assert not result.success
+    extract.assert_called_once()
 
 
 @pytest.mark.parametrize(

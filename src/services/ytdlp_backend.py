@@ -48,7 +48,13 @@ def _should_retry_without_cookies(url: str, error: str) -> bool:
                 "sign in to confirm you",
             )
         )
-    return should_retry_with_kkinstagram(url, error)
+    if is_instagram_url(url):
+        # A stale session can return a 200 HTML login page instead of product JSON.
+        return should_retry_with_kkinstagram(url, error) or any(
+            marker in error
+            for marker in ("failed to parse json", "http error 401", "http error 403")
+        )
+    return False
 
 
 class YtDlpMixin:
