@@ -143,7 +143,15 @@ async def handle_url(message: Message, db: DatabaseService, t: Translator) -> No
         # Проверяем, похоже ли сообщение на ссылку
         if any(
             domain in text.lower()
-            for domain in ["youtube", "instagram", "kkinstagram", "tiktok", "twitter", "x.com"]
+            for domain in [
+                "youtube",
+                "instagram",
+                "kkinstagram",
+                "tiktok",
+                "twitter",
+                "x.com",
+                "twitch",
+            ]
         ):
             await message.answer(t("download.invalid_link_hint"))
         else:

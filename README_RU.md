@@ -1,6 +1,6 @@
 # 🎬 Reels Downloader Bot
 
-> Telegram-бот для скачивания видео с YouTube, Instagram Reels, TikTok и X (Twitter).  
+> Telegram-бот для скачивания видео с YouTube, Instagram Reels, TikTok и X (Twitter), а также клипов Twitch.
 > Построен на **aiogram 3.x** + **yt-dlp**, с PostgreSQL-статистикой и системой управления доступом.
 
 ![Python](https://img.shields.io/badge/Python-3.14.8-blue?logo=python&logoColor=white)
@@ -29,7 +29,7 @@
 
 | Функция | Описание |
 |---|---|
-| 📥 **Мультиплатформенность** | YouTube, Instagram Reels, TikTok, X (Twitter) |
+| 📥 **Мультиплатформенность** | YouTube, Instagram Reels, TikTok, X (Twitter), клипы Twitch |
 | 📎 **Пакетное скачивание** | `/batch` скачивает до пяти ссылок по порядку и показывает итог |
 | ✂️ **Фрагменты видео** | `/trim` вырезает выбранный интервал в MP4 со звуком |
 | ⚡ **Кэш скачиваний** | Повторные ссылки отдаются мгновенно из локального кэша |
@@ -217,6 +217,12 @@ docker compose down
 Продолжают действовать правила доступа, ограничения конвертации и скачивания
 файлов из Telegram. Новые настройки не нужны; источник по-прежнему можно прислать
 после команды или отменить ожидание кнопкой.
+
+### Клипы Twitch
+
+Отправьте ссылку вида `https://www.twitch.tv/CHANNEL/clip/CLIP_ID` или
+`https://clips.twitch.tv/CLIP_ID`. Обе ссылки ведут к одному клипу и используют
+общий кэш. Прямые эфиры и записи трансляций не поддерживаются.
 
 ### Фрагменты видео
 

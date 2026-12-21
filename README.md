@@ -1,6 +1,6 @@
 # 🎬 Reels Downloader Bot
 
-> A Telegram bot for downloading videos from YouTube, Instagram Reels, TikTok, and X (Twitter).  
+> A Telegram bot for downloading videos from YouTube, Instagram Reels, TikTok, X (Twitter), and Twitch Clips.
 > Built with **aiogram 3.x** + **yt-dlp**, PostgreSQL statistics, and an access control system.
 
 ![Python](https://img.shields.io/badge/Python-3.14.8-blue?logo=python&logoColor=white)
@@ -31,7 +31,7 @@
 
 | Feature | Description |
 |---|---|
-| 📥 **Multi-platform** | YouTube, Instagram Reels, TikTok, X (Twitter) |
+| 📥 **Multi-platform** | YouTube, Instagram Reels, TikTok, X (Twitter), Twitch Clips |
 | 📎 **Batch downloads** | `/batch` downloads up to five links in order, with a completion summary |
 | ✂️ **Video fragments** | `/trim` extracts a chosen interval as MP4 with sound |
 | ⚡ **Download cache** | Repeated links are served instantly from local cache |
@@ -219,6 +219,12 @@ called, and statistics/queue limits belong to the caller. Existing access rules,
 conversion limits and Telegram file-download restrictions still apply. No new
 configuration is needed; without a usable reply you can still send a source
 after the command and cancel via its button.
+
+### Twitch Clips
+
+Send a link like `https://www.twitch.tv/CHANNEL/clip/CLIP_ID` or
+`https://clips.twitch.tv/CLIP_ID`. Both links share a cache entry for the same
+clip. Live streams and past broadcasts are unsupported.
 
 ### Video Fragments
 

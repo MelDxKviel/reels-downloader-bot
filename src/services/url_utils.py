@@ -4,6 +4,7 @@ Pure URL utility functions: normalization, platform detection, Instagram fallbac
 
 import hashlib
 import re
+from collections.abc import Iterator
 from typing import Optional
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
@@ -50,10 +51,17 @@ INSTAGRAM_AUTH_ERROR_MARKERS = (
 URL_PATTERN = re.compile(
     r"https?://(?:[\w-]+\.)*"
     r"(?:youtube\.com|youtu\.be|instagram\.com|kkinstagram\.com"
-    r"|tiktok\.com|twitter\.com|x\.com)"
+    r"|tiktok\.com|twitter\.com|x\.com|twitch\.tv)"
     r"(?=[/:?#]|$)"
     r'[^\s<>"\']*',
     re.IGNORECASE,
+)
+
+# Twitch also hosts live channels and full broadcasts. Accept only clip paths.
+_TWITCH_CLIP_URL = re.compile(
+    r"https?://(?:clips\.twitch\.tv/|(?:(?:www|m|go)\.)?twitch\.tv/(?:\w+/)?clip/)"
+    r"(?P<slug>[\w-]+)/?(?:[?#]\S*)?",
+    re.IGNORECASE | re.ASCII,
 )
 
 # Punctuation we strip from the tail of a captured URL. Users commonly write
@@ -68,13 +76,23 @@ def _is_tracking_param(name: str) -> bool:
     return name.startswith("utm_") or name in _TRACKING_PARAM_NAMES
 
 
+def twitch_clip_url(url: str) -> str | None:
+    """Use the case-sensitive clip slug for both yt-dlp and cache identity."""
+    match = _TWITCH_CLIP_URL.fullmatch(url)
+    if not match or match["slug"].lower() == "embed":
+        return None
+    return f"https://clips.twitch.tv/{match['slug']}"
+
+
 def normalize_url(url: str) -> str:
-    """Strip tracking parameters (utm_*, si, feature, ref) from a URL.
+    """Canonicalize Twitch clips or strip tracking parameters (utm_*, si, feature, ref).
 
     Uses a proper URL parser so that removing the first query parameter does
     not leave a dangling ``&`` (the previous regex-only version produced
     invalid URLs like ``?utm=x&v=y`` → ``&v=y``).
     """
+    if clip := twitch_clip_url(url):
+        return clip
     try:
         parsed = urlparse(url)
     except ValueError:
@@ -90,20 +108,16 @@ def normalize_url(url: str) -> str:
     return urlunparse(parsed._replace(query=new_query))
 
 
-def extract_url(text: Optional[str]) -> Optional[str]:
-    """Return the first supported URL in ``text`` with trailing punctuation stripped.
+def _supported_urls(text: str | None) -> Iterator[str]:
+    for match in URL_PATTERN.finditer(text or ""):
+        url = match.group(0).rstrip(_TRAILING_URL_PUNCT)
+        if is_supported_url(url):
+            yield url
 
-    Returns ``None`` if no match is found.
-    """
-    if not text:
-        return None
-    match = URL_PATTERN.search(text)
-    if not match:
-        return None
-    url = match.group(0)
-    while url and url[-1] in _TRAILING_URL_PUNCT:
-        url = url[:-1]
-    return url or None
+
+def extract_url(text: Optional[str]) -> Optional[str]:
+    """Return the first supported URL with trailing punctuation stripped."""
+    return next(_supported_urls(text), None)
 
 
 def extract_urls(text: str | None) -> list[str]:
@@ -113,8 +127,7 @@ def extract_urls(text: str | None) -> list[str]:
     """
     urls = []
     seen = set()
-    for match in URL_PATTERN.finditer(text or ""):
-        url = match.group(0).rstrip(_TRAILING_URL_PUNCT)
+    for url in _supported_urls(text):
         normalized = normalize_url(url)
         if normalized not in seen:
             seen.add(normalized)
@@ -133,6 +146,8 @@ def is_supported_url(url: str) -> bool:
     Uses ``urlparse`` so look-alike domains (``youtube.com.evil.com``) are
     rejected — substring matching is not safe here.
     """
+    if twitch_clip_url(url):
+        return True
     try:
         host = (urlparse(url).hostname or "").lower()
     except ValueError:
@@ -143,6 +158,8 @@ def is_supported_url(url: str) -> bool:
 
 
 def get_platform_name(url: str) -> str:
+    if twitch_clip_url(url):
+        return "Twitch"
     try:
         host = (urlparse(url).hostname or "").lower()
     except ValueError:

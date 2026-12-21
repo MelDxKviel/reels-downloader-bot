@@ -29,6 +29,7 @@ from src.services.url_utils import (
     is_instagram_post_url,
     is_supported_url,
     is_twitter_url,
+    twitch_clip_url,
 )
 from src.services.ytdlp_backend import YtDlpMixin
 
@@ -164,12 +165,9 @@ class VideoDownloader(
         """
         validate_quality(quality)
         if not is_supported_url(url):
-            return DownloadResult(
-                success=False,
-                error="URL не поддерживается. Поддерживаемые платформы: YouTube, Instagram, TikTok, X/Twitter",
-                error_code="downloader.error.unsupported_url",
-            )
+            return DownloadResult(success=False, error_code="downloader.error.unsupported_url")
 
+        url = twitch_clip_url(url) or url
         loop = asyncio.get_event_loop()
 
         photo_fallback: Optional[DownloadResult] = None
