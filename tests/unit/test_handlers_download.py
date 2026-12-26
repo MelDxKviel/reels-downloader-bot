@@ -105,6 +105,30 @@ async def test_handle_url_failed_download(tmp_path):
     sm.edit_text.assert_awaited()
 
 
+@pytest.mark.parametrize(
+    "admin,chat,url,show_hint",
+    [
+        (True, "private", "https://youtu.be/example", True),
+        (True, "private", "https://www.instagram.com/reel/example/", True),
+        (True, "group", "https://youtu.be/example", False),
+        (False, "private", "https://youtu.be/example", False),
+        (True, "private", "https://x.com/user/status/123", False),
+    ],
+)
+async def test_auth_failure_suggests_session_menu_only_to_admin_in_private(
+    admin, chat, url, show_hint, monkeypatch
+):
+    msg = make_message(url)
+    msg.chat.type = chat
+    status = make_status_message()
+    msg.answer.return_value = status
+    monkeypatch.setattr(dl, "is_admin", lambda uid: admin)
+    failed = DownloadResult(success=False, error_code="downloader.error.auth_required")
+    monkeypatch.setattr(dl.downloader, "download", AsyncMock(return_value=failed))
+    await dl.handle_url(msg, make_db(), Translator("ru"))
+    assert ("/cookies" in status.edit_text.await_args.args[0]) is show_hint
+
+
 @pytest.mark.asyncio
 async def test_handle_url_from_cache(tmp_path):
     msg = make_message("https://youtube.com/watch?v=abc")

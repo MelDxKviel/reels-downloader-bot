@@ -3,6 +3,7 @@
 from aiogram import Router
 
 from .admin import router as admin_router
+from .admin_cookies import router as admin_cookies_router
 from .batch import router as batch_router
 from .common import router as common_router
 from .download import router as download_router
@@ -22,6 +23,7 @@ def get_main_router() -> Router:
 
     # Подключаем роутеры в порядке приоритета
     main_router.include_router(admin_router)  # Админ-команды первые
+    main_router.include_router(admin_cookies_router)
     main_router.include_router(language_router)  # /language и его callback
     main_router.include_router(common_router)  # Общие команды
     main_router.include_router(batch_router)  # /batch — до обработчиков ожидания ввода

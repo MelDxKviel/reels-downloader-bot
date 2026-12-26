@@ -188,6 +188,74 @@ jobs:
             docker compose pull bot
             docker compose up -d bot
 
+            # A started container can still fail before Telegram polling begins.
+            bot_id="$(docker compose ps -q bot)"
+            test -n "$bot_id"
+            test "$(docker inspect -f '{{.Config.Image}}' "$bot_id")" = "$BOT_IMAGE"
+            docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$bot_id" |
+              grep -Fxq /app/cookies/managed
+            attempts=0
+            until docker logs --tail 200 "$bot_id" 2>&1 | grep -Fq 'Run polling for bot @'; do
+              attempts=$((attempts + 1))
+              if [ "$attempts" -ge 30 ]; then
+                echo "Bot did not start polling within 60 seconds" >&2
+                exit 1
+              fi
+              sleep 2
+            done
+            echo "Production image and Telegram polling verified"
+
+            # Read back the live command scopes. Never send messages, poll for
+            # updates from a second process, or modify any account sessions.
+            docker exec -i "$bot_id" python - <<'PY'
+            import asyncio
+            import os
+            import tempfile
+            import time
+
+            from aiogram import Bot
+            from aiogram.types import BotCommandScopeAllPrivateChats, BotCommandScopeChat
+            from src.config import ADMIN_USERS, BOT_TOKEN, SUPPORTED_LANGUAGES
+            from src.services.cookies import MANAGED_DIR
+
+            with tempfile.TemporaryFile(dir=MANAGED_DIR) as probe:
+                probe.write(b"probe")
+                probe.flush()
+                os.fsync(probe.fileno())
+                probe.seek(0)
+                if probe.read() != b"probe":
+                    raise SystemExit("Cookie volume read failed")
+            print("Persistent cookie volume read/write verified")
+
+            async def verify():
+                async with Bot(BOT_TOKEN) as bot:
+                    async def has_command(scope, lang=None):
+                        commands = await bot.get_my_commands(
+                            scope=scope, language_code=lang, request_timeout=8
+                        )
+                        return any(c.command == "cookies" for c in commands)
+
+                    for lang in (None, *SUPPORTED_LANGUAGES):
+                        if await has_command(BotCommandScopeAllPrivateChats(), lang):
+                            raise SystemExit("Unexpected admin command in public menu")
+                    if not ADMIN_USERS:
+                        raise SystemExit("No Telegram admins configured")
+                    for uid in ADMIN_USERS:
+                        if not await has_command(BotCommandScopeChat(chat_id=uid)):
+                            raise SystemExit("Missing /cookies in admin menu")
+
+            for attempt in range(3):
+                try:
+                    asyncio.run(verify())
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise SystemExit("Telegram menu check failed") from None
+                    time.sleep(3)
+            print("Telegram /cookies verified in admin menus only")
+            PY
+            test "$(docker inspect -f '{{.State.Running}}' "$bot_id")" = true
+
             image_repository=ghcr.io/meldxkviel/reels-downloader-bot
             kept_previous=0
             docker image ls "$image_repository" --format '{{.Repository}}:{{.Tag}}' |

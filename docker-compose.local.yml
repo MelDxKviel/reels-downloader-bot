@@ -12,8 +12,8 @@ services:
       - ADMIN_USERS=${ADMIN_USERS}
       - DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/downloader_bot
       - DOWNLOAD_DIR=/app/downloads
-      - YT_COOKIES_FILE=${YT_COOKIES_FILE:-}
-      - INSTA_COOKIES_FILE=${INSTA_COOKIES_FILE:-}
+      - YT_COOKIES_FILE=/app/cookies.txt
+      - INSTA_COOKIES_FILE=/app/instagram-cookies.txt
       - VIDEO_STORAGE_CHAT_ID=${VIDEO_STORAGE_CHAT_ID:-}
       - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-ru}
       - GIF_FPS=${GIF_FPS:-30}
@@ -29,6 +29,7 @@ services:
       - MAX_USER_JOBS=${MAX_USER_JOBS:-2}
     volumes:
       - ./downloads:/app/downloads
+      - managed_cookies:/app/cookies/managed
       - ${YT_COOKIES_FILE_HOST_PATH:-./cookies.txt}:/app/cookies.txt:ro
       - ${INSTA_COOKIES_FILE_HOST_PATH:-./instagram-cookies.txt}:/app/instagram-cookies.txt:ro
     networks:
@@ -54,6 +55,7 @@ services:
 
 volumes:
   postgres_data:
+  managed_cookies:
 
 networks:
   bot-network:

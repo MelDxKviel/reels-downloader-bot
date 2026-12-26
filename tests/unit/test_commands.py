@@ -45,3 +45,13 @@ def test_batch_command_is_available_in_localized_user_and_admin_menus(lang):
         batch = [command for command in commands(Translator(lang)) if command.command == "batch"]
         assert len(batch) == 1
         assert "5" in batch[0].description
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_cookie_command_is_only_in_the_localized_admin_menu(lang):
+    t = Translator(lang)
+    assert "cookies" not in {cmd.command for cmd in user_commands(t)}
+    entries = [cmd.description for cmd in admin_commands(t) if cmd.command == "cookies"]
+    assert entries == [t("menu.cookies")]
+    assert entries[0] and entries[0] != "menu.cookies"
+    assert "/cookies" in t("admin.adminhelp.text")

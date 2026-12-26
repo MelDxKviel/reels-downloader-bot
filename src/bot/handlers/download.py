@@ -15,6 +15,7 @@ from aiogram.types import (
     Message,
 )
 
+from src.bot.handlers.admin import is_admin
 from src.bot.rich_carousel import send_rich_carousel
 from src.bot.telegram_retry import (
     TELEGRAM_UPLOAD_TIMEOUT,
@@ -25,13 +26,30 @@ from src.bot.video_preview import video_preview_inputs
 from src.services.database import DatabaseService
 from src.services.downloader import CarouselSlide, DownloadResult, downloader
 from src.services.i18n import Translator, translate_download_error
-from src.services.url_utils import extract_url
+from src.services.url_utils import extract_url, is_instagram_url, is_youtube_url
 
 logger = logging.getLogger(__name__)
 
 router = Router()
 
 _TELEGRAM_MEDIA_GROUP_MAX = 10
+
+
+def _download_failure(message: Message, result: DownloadResult, url: str, t: Translator) -> str:
+    text = t("download.failed", reason=html.escape(translate_download_error(t, result)))
+    if (
+        result.error_code
+        in {
+            "downloader.error.auth_required",
+            "downloader.error.instagram_photo_no_media",
+            "downloader.error.instagram_no_formats",
+        }
+        and (is_instagram_url(url) or is_youtube_url(url))
+        and message.chat.type == "private"
+        and is_admin(message.from_user.id)
+    ):
+        text += "\n\n" + t("cookies.recover")
+    return text
 
 
 async def _send_photo_paths(
@@ -172,8 +190,7 @@ async def handle_url(message: Message, db: DatabaseService, t: Translator) -> No
         )
 
         if not result.success:
-            reason = html.escape(translate_download_error(t, result))
-            await status_message.edit_text(t("download.failed", reason=reason))
+            await status_message.edit_text(_download_failure(message, result, url, t))
             await db.record_download(
                 user_id=message.from_user.id, platform=platform, url=url, success=False
             )

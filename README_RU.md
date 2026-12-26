@@ -40,7 +40,7 @@
 | 📊 **Статистика** | Сбор статистики по платформам и пользователям в PostgreSQL |
 | 🌐 **Локализация** | Интерфейс на русском и английском; язык выбирается через `/language` |
 | 🐳 **Docker Compose** | Бот + PostgreSQL поднимаются одной командой |
-| 🍪 **Cookies** | YouTube (видео 18+) и Instagram (закрытые аккаунты) — через Netscape cookies |
+| 🍪 **Cookies** | Администраторы проверяют и обновляют сеансы YouTube и Instagram через `/cookies` |
 
 ---
 
@@ -79,8 +79,8 @@ POSTGRES_PASSWORD=postgres        # Только для Docker Compose
 # Опциональные
 DEFAULT_LANGUAGE=ru                      # Язык интерфейса: ru или en (по умолчанию: ru)
 DOWNLOAD_DIR=downloads                   # Директория для загруженных файлов
-YT_COOKIES_FILE=./cookies/youtube.txt    # Cookies для YouTube 18+
-INSTA_COOKIES_FILE=./cookies/instagram.txt  # Cookies для Instagram (закрытые аккаунты)
+YT_COOKIES_FILE=./cookies.txt            # Cookies для YouTube 18+
+INSTA_COOKIES_FILE=./instagram-cookies.txt  # Cookies для Instagram (закрытые аккаунты)
 VIDEO_STORAGE_CHAT_ID=-1001234567890     # Чат для inline-pre-upload видео (fallback: первый ADMIN_USERS)
 DOWNLOAD_TIMEOUT=300                    # Таймаут загрузки, секунды
 MAX_CONCURRENT_JOBS=3                   # Одновременные загрузки, конвертации и поиск
@@ -88,8 +88,8 @@ MAX_QUEUED_JOBS=12                      # Дополнительные зада�
 MAX_USER_JOBS=2                         # Выполняемые + ожидающие задачи одного пользователя
 
 # Только для Docker Compose
-YT_COOKIES_FILE_HOST_PATH=./cookies/youtube.txt     # Путь к YouTube cookies на хосте
-INSTA_COOKIES_FILE_HOST_PATH=./cookies/instagram.txt  # Путь к Instagram cookies на хосте
+YT_COOKIES_FILE_HOST_PATH=./cookies.txt               # Путь к YouTube cookies на хосте
+INSTA_COOKIES_FILE_HOST_PATH=./instagram-cookies.txt  # Путь к Instagram cookies на хосте
 ```
 
 ### Описание переменных
@@ -315,46 +315,38 @@ Telegram покажет карточку — выберите её, и меди�
 | `/users` | Список всех разрешённых пользователей |
 | `/stats` | Общая статистика бота по платформам |
 | `/userstats USER_ID` | Статистика по конкретному пользователю |
+| `/cookies` | Проверить, обновить или сбросить cookies Instagram и YouTube в личном чате |
 | `/adminhelp` | Справка по всем админ-командам |
 
 ---
 
 ## 🍪 Cookies (YouTube и Instagram)
 
-Cookies нужны для:
-- **YouTube** — видео 18+, приватные видео, материалы для участников канала
-- **Instagram** — закрытые аккаунты, обход ошибок `login_required`
+> ⚠️ Cookies дают доступ к вашему сеансу. Используйте отдельный аккаунт и только
+> доверенного бота. Сеанс общий для загрузок всех пользователей.
+> В [облачных чатах Telegram](https://telegram.org/faq#q-so-how-do-you-encrypt-data)
+> нет сквозного шифрования. Бот попытается удалить сообщение с файлом,
+> но не может гарантировать удаление всех копий.
 
-Подробный пошаговый гайд (экспорт из Chrome/Firefox, Docker, устранение проблем):
+1. Если ваш ID есть в `ADMIN_USERS`, отправьте `/cookies` в личном чате с ботом
+   и выберите обновление **Instagram** или **YouTube**.
+2. Войдите на сайт в браузере. Никогда не отправляйте боту пароль или коды
+   подтверждения. Экспортируйте cookies **только текущего сайта** в формате
+   Netscape TXT или JSON из расширения браузера.
+3. За **5 минут** отправьте файл **документом** размером до **256 КиБ**.
 
-**[→ COOKIES_GUIDE.md](./COOKIES_GUIDE.md)**
+Бот проверит сеанс перед сохранением. При отказе сайта прежний файл останется на месте.
+Если ответ неоднозначный, у вас есть **2 минуты** на ручное подтверждение замены.
+Новые загрузки сразу используют сохранённый сеанс. В `/cookies` можно посмотреть
+источник и срок действия, если он известен, или повторить проверку.
 
-**Быстрая настройка:**
+Чтобы YouTube реже менял cookies, войдите в новом приватном окне и закройте его
+сразу после экспорта по [инструкции yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
 
-```bash
-mkdir -p cookies
-# скопируйте экспортированные файлы
-cp ~/Downloads/youtube.com_cookies.txt cookies/youtube.txt
-cp ~/Downloads/instagram.com_cookies.txt cookies/instagram.txt
-echo "cookies/" >> .gitignore
-```
-
-```env
-# .env (локальный запуск)
-YT_COOKIES_FILE=./cookies/youtube.txt
-INSTA_COOKIES_FILE=./cookies/instagram.txt
-```
-
-```yaml
-# docker-compose.yml
-services:
-  bot:
-    environment:
-      YT_COOKIES_FILE: /app/cookies/youtube.txt
-      INSTA_COOKIES_FILE: /app/cookies/instagram.txt
-    volumes:
-      - ./cookies:/app/cookies:ro
-```
-
-> ⚠️ Cookies привязаны к сеансу браузера и могут истекать — при ошибках авторизации повторите экспорт.
+Бот сохраняет `instagram.txt` и `youtube.txt` в `./cookies/managed/`. В обоих вариантах
+Compose для них есть постоянный том `managed_cookies:/app/cookies/managed`. Пока вы
+не подтвердите сброс для выбранного сайта в `/cookies`, этот файл имеет приоритет.
+После сброса бот снова читает файл из `INSTA_COOKIES_FILE` или `YT_COOKIES_FILE`,
+если он есть. [Инструкция по экспорту и GitHub Actions](./COOKIES_GUIDE.md) и
+[синхронизация по SSH](./scripts/README.md) описывают настройку этих файлов.
 

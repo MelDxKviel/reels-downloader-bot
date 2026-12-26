@@ -2,7 +2,6 @@
 Обработчик команды /download — скачивание видео по URL.
 """
 
-import html
 import logging
 
 from aiogram import F, Router
@@ -17,7 +16,7 @@ from aiogram.types import (
     Message,
 )
 
-from src.bot.handlers.download import _send_carousel_files, _send_photo_paths
+from src.bot.handlers.download import _download_failure, _send_carousel_files, _send_photo_paths
 from src.bot.rich_carousel import send_rich_carousel
 from src.bot.telegram_retry import (
     TELEGRAM_UPLOAD_TIMEOUT,
@@ -27,7 +26,7 @@ from src.bot.telegram_retry import (
 from src.bot.video_preview import video_preview_inputs
 from src.services.database import DatabaseService
 from src.services.downloader import DownloadResult, downloader
-from src.services.i18n import Translator, translate_download_error
+from src.services.i18n import Translator
 from src.services.url_utils import extract_url
 
 logger = logging.getLogger(__name__)
@@ -78,8 +77,7 @@ async def _download_and_send(
 
     try:
         if not result.success:
-            reason = html.escape(translate_download_error(t, result))
-            await status_msg.edit_text(t("download.failed", reason=reason))
+            await status_msg.edit_text(_download_failure(message, result, url, t))
             await db.record_download(
                 user_id=message.from_user.id, platform=platform, url=url, success=False
             )

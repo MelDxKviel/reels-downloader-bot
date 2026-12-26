@@ -42,7 +42,7 @@
 | 📊 **Statistics** | Per-platform and per-user download stats stored in PostgreSQL |
 | 🌐 **Localization** | Interface in Russian and English; each user picks their language via `/language` |
 | 🐳 **Docker Compose** | Bot + PostgreSQL launched with a single command |
-| 🍪 **Cookies** | YouTube (age-restricted) and Instagram (private accounts) — via Netscape cookies |
+| 🍪 **Cookies** | Admins can check and refresh YouTube and Instagram sessions via `/cookies` |
 
 ---
 
@@ -308,6 +308,7 @@ Telegram will show a result card — select it and the media will be sent to the
 | `/users` | List all allowed users |
 | `/stats` | Overall bot statistics by platform |
 | `/userstats USER_ID` | Statistics for a specific user |
+| `/cookies` | Check, update or reset Instagram and YouTube cookies in a private chat |
 | `/adminhelp` | Admin command reference |
 
 Quality profiles are stored in PostgreSQL and take effect on subsequent requests,
@@ -329,44 +330,29 @@ The new `user_download_settings` table is created automatically on startup.
 
 ## 🍪 Cookies (YouTube & Instagram)
 
-Cookies are needed for:
-- **YouTube** — age-restricted videos, private videos, members-only content
-- **Instagram** — private accounts, bypassing `login_required` errors
+> ⚠️ Cookies grant access to your session. Use a dedicated account and a trusted bot.
+> All users' downloads share this session. [Telegram cloud chats](https://telegram.org/faq#q-so-how-do-you-encrypt-data)
+> lack end-to-end encryption. The bot tries to delete the upload message but cannot
+> guarantee removal of every copy.
 
-For a detailed step-by-step guide (exporting from Chrome/Firefox, Docker setup, troubleshooting):
+1. As an admin listed in `ADMIN_USERS`, send `/cookies` in a private chat with the bot
+   and choose to update **Instagram** or **YouTube**.
+2. Sign in on the website in your browser. Never send passwords or verification codes
+   to the bot. Export cookies **only for the current site** as Netscape TXT or browser
+   extension JSON.
+3. Send the export as a **document** (up to **256 KiB**) within **5 minutes**.
 
-**[→ COOKIES_GUIDE.md](./COOKIES_GUIDE.md)**
+The bot checks the session before saving. A rejection leaves the previous file intact.
+If the check is inconclusive, you have **2 minutes** to confirm the change manually.
+New downloads use the saved session immediately. Open `/cookies` to see the source
+and expiry, if known, or run another check.
 
-Production Instagram cookies can be refreshed without direct SSH access:
+To reduce YouTube cookie rotation, use a fresh private window and close it right
+after export. Follow the [yt-dlp export guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
 
-```bash
-uv run python scripts/publish_instagram_cookies.py --browser firefox
-```
-
-**Quick setup:**
-
-```bash
-# copy exported files
-cp ~/Downloads/youtube.com_cookies.txt cookies.txt
-cp ~/Downloads/instagram.com_cookies.txt instagram-cookies.txt
-```
-
-```env
-# .env (local run)
-YT_COOKIES_FILE=./cookies.txt
-INSTA_COOKIES_FILE=./instagram-cookies.txt
-```
-
-```yaml
-# docker-compose.yml
-services:
-  bot:
-    environment:
-      YT_COOKIES_FILE: /app/cookies.txt
-      INSTA_COOKIES_FILE: /app/instagram-cookies.txt
-    volumes:
-      - ${YT_COOKIES_FILE_HOST_PATH:-./cookies.txt}:/app/cookies.txt:ro
-      - ${INSTA_COOKIES_FILE_HOST_PATH:-./instagram-cookies.txt}:/app/instagram-cookies.txt:ro
-```
-
-> ⚠️ Cookies are tied to a browser session and may expire — re-export them if you encounter auth errors.
+The bot saves `instagram.txt` and `youtube.txt` in `./cookies/managed/`. Both Compose
+files use the persistent volume `managed_cookies:/app/cookies/managed`. An upload
+takes priority until you confirm a reset for that site in `/cookies`. The bot then
+uses the corresponding Netscape file from `INSTA_COOKIES_FILE` or `YT_COOKIES_FILE`,
+if available. [GitHub Actions for Instagram](./COOKIES_GUIDE.md) and
+[SSH sync](./scripts/README.md) still update those fallback files.
